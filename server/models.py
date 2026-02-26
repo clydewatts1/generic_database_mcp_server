@@ -54,7 +54,7 @@ def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-class SalesPerDay(SQLModel, table=True):
+class SalesPerDay(SQLModel, table=True, extend_existing=True):
     """
     Table for storing daily sales data.
     

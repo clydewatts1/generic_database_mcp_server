@@ -10,6 +10,7 @@ pytest
 sqlparse
 sqlglot
 requests
+typer[all]
 
 # Database drivers (optional, install as needed)
 # MySQL

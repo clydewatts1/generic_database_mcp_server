@@ -27,7 +27,7 @@ Security is paramount due to the use of `exec()` for running code from the datab
 - SQL tools MUST use Jinja2 exclusively for conditional SQL structure and SQLAlchemy parameter binding (`:param_name`) for all values to prevent SQL injection.
 
 ### IV. Database Agnosticism
-The system MUST be built on SQLModel and SQLAlchemy. It MUST support seamless deployment across different database backends (SQLite, PostgreSQL, MySQL, etc.) without requiring code changes.
+The system MUST be built on SQLModel and SQLAlchemy. It MUST support seamless deployment across different database backends (SQLite, PostgreSQL, MySQL, Teradata,etc.) without requiring code changes.
 
 ### V. Test-Driven & Quality Control
 All new features and tools MUST be tested using `pytest`. The `system_verify_tool` MUST be used to build confidence via in-manual verification examples. Integration tests are required for database interactions, tool execution, and security validations.

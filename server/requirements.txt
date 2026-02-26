@@ -18,6 +18,9 @@ neo4j>=5.15.0
 # Teradata
 teradatasql>=17.20.0.28
 
+# CLI
+typer[all]>=0.9.0
+
 # Snowflake
 snowflake-sqlalchemy>=1.5.0
 snowflake-connector-python>=3.6.0

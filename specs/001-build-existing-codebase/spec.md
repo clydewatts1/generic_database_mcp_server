@@ -77,10 +77,10 @@ As a system administrator, I want the ingested codebase to be automatically cate
 
 ### Key Entities *(include if feature involves data)*
 
-- **Code Record**: Stores the raw, validated code of the existing codebase, keyed by its cryptographic hash.
-- **Tool Definition**: Maps the ingested tools to personas, groups, and their corresponding code records.
-- **Execution Log**: Records the execution history, arguments, and error traces of the ingested tools.
-- **Static Resource**: (Optional) Stores non-executable files from the codebase.
+- **CodeVault**: Stores the raw, validated code of the existing codebase, keyed by its cryptographic hash.
+- **ToolRegistry**: Maps the ingested tools to personas, groups, and their corresponding code records.
+- **ExecutionLog**: Records the execution history, arguments, and error traces of the ingested tools.
+- **ResourceRegistry**: (Optional) Stores non-executable files from the codebase.
 
 ## Success Criteria *(mandatory)*
 

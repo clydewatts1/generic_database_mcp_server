@@ -55,6 +55,8 @@ from seed_db import seed_database
 import json
 import base64
 from utils import normalize_result
+import typer
+from ingestion import ingest_codebase
 
 try:
     from toon_format import encode as toon_encode
@@ -64,6 +66,7 @@ except ImportError:
 
 # Initialize the server
 app = Server('chameleon-engine')
+cli_app = typer.Typer()
 
 # Database engines - initialized in lifespan
 _meta_engine = None  # Metadata engine
@@ -664,138 +667,43 @@ async def handle_get_prompt(name: str, arguments: dict[str, str] | None) -> GetP
         raise ValueError(f"Unexpected error getting prompt '{name}': {str(e)}")
 
 
-async def main():
-    """Main entry point for the MCP server."""
-    global _database_url, _metadata_database_url, _data_database_url
-    
-    # Load configuration from YAML file
+@cli_app.command()
+def ingest(
+    path: str = typer.Argument(..., help="The path to the codebase to ingest."),
+    persona: str = typer.Option("default", help="The persona to assign to the ingested tools."),
+    group: str = typer.Option("ingested", help="The group to assign to the ingested tools."),
+):
+    """
+    Scans a directory, validates files, and ingests them into the database.
+    """
+    print(f"Ingesting codebase from: {path}")
     config = load_config()
-    
-    # Parse command-line arguments (overrides config file)
-    parser = argparse.ArgumentParser(description='Chameleon MCP Server')
-    parser.add_argument(
-        '--transport',
-        default=config['server']['transport'],
-        choices=['stdio', 'sse'],
-        help='Transport type (default: from config or stdio)'
-    )
-    parser.add_argument(
-        '--host',
-        default=config['server']['host'],
-        help='Host for SSE transport (default: from config or 0.0.0.0)'
-    )
-    parser.add_argument(
-        '--port',
-        type=int,
-        default=config['server']['port'],
-        help='Port for SSE transport (default: from config or 8000)'
-    )
-    parser.add_argument(
-        '--log-level',
-        default=config['server']['log_level'],
-        choices=['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'],
-        help='Logging level (default: from config or INFO)'
-    )
-    parser.add_argument(
-        '--logs-dir',
-        default=config['server']['logs_dir'],
-        help='Directory path for log files (default: from config or logs)'
-    )
-    parser.add_argument(
-        '--database-url',
-        default=config.get('database', {}).get('url', 'sqlite:///chameleon.db'),
-        help='Database URL (legacy single database, default: from config or sqlite:///chameleon.db)'
-    )
-    parser.add_argument(
-        '--metadata-database-url',
-        default=config['metadata_database']['url'],
-        help='Metadata Database URL (default: from config or sqlite:///chameleon_meta.db)'
-    )
-    parser.add_argument(
-        '--data-database-url',
-        default=config['data_database']['url'],
-        help='Data Database URL (default: from config or sqlite:///chameleon_data.db)'
-    )
-    
-    args = parser.parse_args()
-    
-    # Setup logging with configured level and directory
-    setup_logging(args.log_level, args.logs_dir)
-    logging.info("Server starting up...")
-    logging.info(f"Transport: {args.transport}")
-    logging.info(f"Metadata Database URL: {args.metadata_database_url}")
-    logging.info(f"Data Database URL: {args.data_database_url}")
-    logging.info(f"Logs directory: {args.logs_dir}")
-    
-    # Set database URLs for lifespan handler
-    _database_url = args.database_url  # Legacy
-    _metadata_database_url = args.metadata_database_url
-    _data_database_url = args.data_database_url
-    
-    # Run with appropriate transport
-    if args.transport == 'stdio':
-        from mcp.server.stdio import stdio_server
-        
-        async with stdio_server() as (read_stream, write_stream):
-            await app.run(
-                read_stream,
-                write_stream,
-                app.create_initialization_options()
-            )
-    
-    elif args.transport == 'sse':
-        # SSE transport support
-        try:
-            import uvicorn
-            from mcp.server.sse import SseServerTransport
-            from starlette.applications import Starlette
-            from starlette.routing import Route
-        except ImportError:
-            logging.error("SSE transport requires 'uvicorn' and 'starlette' packages.")
-            logging.error("Install with: pip install uvicorn starlette")
-            sys.exit(1)
-        
-        # Create SSE transport
-        sse = SseServerTransport("/messages")
-        
-        # Create Starlette app with SSE endpoint
-        starlette_app = Starlette(
-            debug=True,
-            routes=[
-                Route("/sse", endpoint=sse.handle_sse),
-                Route("/messages", endpoint=sse.handle_post_message, methods=["POST"]),
-            ],
-        )
-        
-        # Run MCP server as background task
-        async def run_mcp_server():
-            async with sse.connect_sse() as streams:
-                await app.run(
-                    streams[0],
-                    streams[1],
-                    app.create_initialization_options()
-                )
-        
-        # Start MCP server task and keep reference to prevent garbage collection
-        mcp_task = asyncio.create_task(run_mcp_server())
-        
-        # Run uvicorn server
-        logging.info(f"Starting SSE server on {args.host}:{args.port}")
-        try:
-            uvicorn.run(
-                starlette_app,
-                host=args.host,
-                port=args.port,
-                log_level=args.log_level.lower()
-            )
-        finally:
-            # Cancel the MCP task when uvicorn stops
-            mcp_task.cancel()
-            try:
-                await mcp_task
-            except asyncio.CancelledError:
-                pass
+    engine = get_engine(config['database']['url'])
+    create_db_and_tables(engine)
+    with Session(engine) as session:
+        ingest_codebase(path, session, persona, group)
+    print("Ingestion complete.")
+
+
+@cli_app.command()
+def run_server(
+    transport: str = typer.Option("stdio", help="Transport protocol (stdio or sse)"),
+    host: str = typer.Option("0.0.0.0", help="Host for SSE transport"),
+    port: int = typer.Option(8000, help="Port for SSE transport"),
+):
+    """
+    Starts the MCP server.
+    """
+    # Load configuration to ensure logging is set up before running the server
+    config = load_config()
+    setup_logging(config['server']['log_level'], config['server']['logs_dir'])
+
+    if transport == "stdio":
+        app.run()
+    elif transport == "sse":
+        import uvicorn
+        uvicorn.run(app, host=host, port=port)
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    cli_app()

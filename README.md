@@ -12,6 +12,7 @@ Prototype Chameleon is an advanced Model Context Protocol (MCP) implementation t
 * **📂 Group Organization:** Tools, resources, and prompts are organized into logical groups (e.g., `utility`, `system`) with automatic namespacing.
 * **🚀 Self-Improving Agentic System:** An "Autopoietic System" capable of maintaining and creating itself, enabling fully autonomous evolution.
 * **🐞 AI Debugger:** A built-in Streamlit client that connects via stdio to inspect protocol messages and interactively debug server tools.
+* **🚚 Code Ingestion:** A new `ingest` command to scan and load an existing codebase into the database, transforming static files into dynamic, manageable tools.
 
 # Prototype Chameleon - MCP Server and AI Debugger
 
